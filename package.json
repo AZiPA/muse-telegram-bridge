@@ -1,0 +1,20 @@
+{
+  "name": "muse-telegram-bridge",
+  "private": true,
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "poll": "bun run src/cli/poll.ts",
+    "daemon": "bun run src/cli/daemon.ts",
+    "reply": "bun run src/cli/reply.ts"
+  },
+  "dependencies": {
+    "grammy": "^1.48.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "^5.9.3"
+  }
+}
