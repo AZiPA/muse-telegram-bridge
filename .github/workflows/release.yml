@@ -62,7 +62,7 @@ jobs:
           echo "Validated version=${VERSION} (prerelease=${IS_PRERELEASE})"
 
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
@@ -87,7 +87,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          for forbidden in bridge.env AGENTS.md docs state; do
+          for forbidden in bridge.env AGENTS.md docs state TOOLS.local.md; do
             if [[ -e "${forbidden}" || -L "${forbidden}" ]]; then
               echo "::error::Forbidden path present in checkout: ${forbidden}"
               exit 1
@@ -111,13 +111,19 @@ jobs:
             exit 1
           fi
 
-          crlf_hits="$(LC_ALL=C grep -l $'\r' "${sh_files[@]}" || true)"
-          if [[ -n "${crlf_hits}" ]]; then
-            echo "::error::CRLF line endings detected in scripts/*.sh: ${crlf_hits}"
+          prompt_files=(prompts/*.md)
+          if [[ "${#prompt_files[@]}" -eq 0 ]]; then
+            echo "::error::No prompt files found under prompts/*.md"
             exit 1
           fi
 
-          scan_files=(README.md README.fa.md TOOLS.md bridge.env.example "${sh_files[@]}")
+          crlf_hits="$(LC_ALL=C grep -l $'\r' "${sh_files[@]}" "${prompt_files[@]}" || true)"
+          if [[ -n "${crlf_hits}" ]]; then
+            echo "::error::CRLF line endings detected in scripts/*.sh or prompts/*.md: ${crlf_hits}"
+            exit 1
+          fi
+
+          scan_files=(README.md README.fa.md TOOLS.md bridge.env.example "${sh_files[@]}" "${prompt_files[@]}")
           while IFS= read -r -d '' ts_file; do
             scan_files+=("${ts_file}")
           done < <(find src -type f -name '*.ts' ! -name '*.test.ts' -print0)
@@ -139,7 +145,7 @@ jobs:
           echo "Pre-build hygiene and secret guardrails passed."
 
       - name: Setup Bun 1.4.4
-        uses: oven-sh/setup-bun@v2.2.0
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
 
@@ -149,7 +155,9 @@ jobs:
 
           bun install --frozen-lockfile
           chmod +x scripts/*.sh
-          bash -n scripts/*.sh
+          for sh_file in scripts/*.sh; do
+            bash -n "${sh_file}"
+          done
           bun run typecheck
           bun test
 
@@ -163,6 +171,7 @@ jobs:
           tar -czf "${ARCHIVE}" \
             src \
             scripts \
+            prompts \
             package.json \
             bun.lock \
             tsconfig.json \
@@ -176,7 +185,7 @@ jobs:
 
           archive_entries="$(tar -tzf "${ARCHIVE}")"
 
-          forbidden_entries="$(printf '%s\n' "${archive_entries}" | grep -E '^(\./)?(bridge\.env|AGENTS\.md|README\.fa\.md|node_modules|docs|\.git|\.github|state)(/|$)' || true)"
+          forbidden_entries="$(printf '%s\n' "${archive_entries}" | grep -E '^(\./)?(bridge\.env|AGENTS\.md|README\.fa\.md|TOOLS\.local\.md|node_modules|docs|\.git|\.github|state)(/|$)' || true)"
           if [[ -n "${forbidden_entries}" ]]; then
             echo "::error::Forbidden entries found in ${ARCHIVE}:"
             printf '%s\n' "${forbidden_entries}"
@@ -190,7 +199,7 @@ jobs:
             exit 1
           fi
 
-          for required in TOOLS.md LICENSE bridge.env.example scripts/telegram-fallback.sh; do
+          for required in TOOLS.md LICENSE bridge.env.example scripts/telegram-fallback.sh scripts/setup.sh prompts/worker-prompt.md; do
             escaped="${required//./\\.}"
             if ! printf '%s\n' "${archive_entries}" | grep -Eq "^(\./)?${escaped}$"; then
               echo "::error::Required file missing from ${ARCHIVE}: ${required}"
