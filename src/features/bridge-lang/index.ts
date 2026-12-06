@@ -23,7 +23,15 @@ async function handleBridgeLang(commandCtx: BridgeCommandContext): Promise<void>
     );
     return;
   }
-  saveConfigOverride(deps.paths, "locale", nextLocale);
+  const result = saveConfigOverride(deps.paths, "locale", nextLocale);
+  if (!result.ok) {
+    const errorKey =
+      result.error === "lockout_blocked" ? "error.lockout" : "error.invalidConfigValue";
+    await reply(
+      translateMessage(locale, errorKey, { key: "locale", reason: result.reason }),
+    );
+    return;
+  }
   await reply(translateMessage(nextLocale, "cmd.lang.updated", { locale: nextLocale }));
 }
 
