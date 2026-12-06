@@ -4,6 +4,8 @@ On-demand operational recipes for woken Muse workers running on the Ubuntu 24.04
 
 ## 1. Reading Policy & Scratch Hygiene
 
+- **Release-managed file — do not edit locally:** `ts/TOOLS.md` is managed by releases and overwritten during upgrades. Never edit `ts/TOOLS.md` directly for personal VM recipes.
+- **Local override (`TOOLS.local.md`):** Place machine-specific or custom CLI tool recipes in `~/workspace/telegram-bridge/TOOLS.local.md` (`../TOOLS.local.md` relative to `ts/`), which survives all upgrades untouched. Whenever `~/workspace/telegram-bridge/TOOLS.local.md` exists, read it as well; on any conflict between `TOOLS.md` and `TOOLS.local.md`, **`TOOLS.local.md` wins**.
 - **Read on demand only:** Do **not** open `TOOLS.md` for plain text messages, standard images (`.jpg`, `.png`, `.webp`), or text/code/normal office documents — inspect those natively.
 - **Open `TOOLS.md` only when needed:** video or GIF frame extraction, scanned/image-only PDFs, voice/audio metadata inspection, large image downscaling, outbound media delivery (`reply.ts --embed` / `--file`), or custom CLI tools listed below.
 - **Scratch hygiene (strict):** Put all temporary extracted frames, rendered PDF pages, or resized images inside a per-task directory under `~/workspace/telegram-bridge/state/scratch/<update_id>/` (never system temp directories):
@@ -115,7 +117,7 @@ Limits & automatic behavior:
 
 ## 4. Extensible Future Tools Registry
 
-Add new VM utilities below as they are installed — zero TypeScript bridge changes required.
+Templates for future VM utilities — zero TypeScript bridge changes required. Put your personal installed tool recipes in `~/workspace/telegram-bridge/TOOLS.local.md` (`../TOOLS.local.md`) rather than editing release-managed `ts/TOOLS.md`.
 
 | Tool | Binary / Path | When to Use | Command Template | Notes |
 | :--- | :--- | :--- | :--- | :--- |

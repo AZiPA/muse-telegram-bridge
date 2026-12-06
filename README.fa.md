@@ -10,30 +10,93 @@
 ![Ubuntu 24.04](https://img.shields.io/badge/Ubuntu-24.04-e95420)
 [![مجوز: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-22c55e)](./LICENSE)
 
-برای اتصال Muse به تلگرام، این پل تلگرام Muse یک کانال پیام‌رسان تلگرام برای Muse به‌صورت خودمیزبان است که با **معماری ماژولار TypeScript**، **Bun 1.4.4** و هسته **ربات تلگرام grammY و TypeScript** (**`220+` تست خودکار**) پیاده‌سازی شده است. این پروژه به‌عنوان جایگزین تلگرامی کانال واتساپ Muse در کنار کانال پیام‌رسان داخلی واتساپ آن عمل می‌کند و با ترکیب دیمون ترکیبی long-polling (`daemon.ts`)، حالت جایگزین تک‌اجرایی تحت نظارت هوک (`poll.ts` + `telegram-fallback.sh`) و ابزار خط‌فرمان ارسال پاسخ (`reply.ts`) روی یک **صف فایلی اتمیک** — بدون وب‌هوک و بدون پایگاه داده — اجرا می‌شود. پیام‌های غنی تلگرام، پشتیبانی خودکار RTL فارسی و تبادل دوطرفه رسانه به‌طور پیش‌فرض فراهم هستند.
+پل خودمیزبان تلگرام برای **Muse** که با **TypeScript، Bun `1.4.4` و grammY** (`220+` تست خودکار) ساخته شده است و پشتیبانی از تلگرام را در کنار کانال پیام‌رسان داخلی واتساپ در اختیار شما می‌گذارد. این پروژه با ترکیب دیمون long-polling (`daemon.ts`)، حالت جایگزین تک‌اجرایی تحت نظارت هوک (`poll.ts` + `telegram-fallback.sh`) و ابزار خط‌فرمان ارسال پاسخ (`reply.ts`) روی یک صف فایلی اتمیک کار می‌کند — بدون وب‌هوک و بدون پایگاه داده. پیام‌های غنی تلگرام، تشخیص خودکار RTL و تبادل دوطرفه رسانه به‌طور پیش‌فرض در آن فراهم هستند.
 
-## شروع سریع (بسته انتشار ← پل فعال)
+## شروع سریع (Muse خودش آن را نصب می‌کند)
 
-1. **دانلود و استخراج نسخه (`v0.7.0`):** فایل‌های `muse-telegram-bridge-<version>.tar.gz` و `muse-telegram-bridge-<version>.tar.gz.sha256` را از [GitHub Releases](https://github.com/AZiPA/muse-telegram-bridge/releases) دریافت کنید، چک‌سام را بررسی کرده و در مسیر `~/workspace/telegram-bridge/ts/` روی Ubuntu 24.04 با **Bun `1.4.4`** استخراج نمایید (اطمینان حاصل کنید هیچ وب‌هوکی روی توکن `@BotFather` فعال نباشد).
-2. **نصب و راستی‌آزمایی:** دستورهای `bun install --frozen-lockfile`، `chmod +x scripts/*.sh`، `bun run typecheck` و `bun test` را اجرا کنید.
-3. **پیکربندی کلیدهای دسترسی:** فایل [`bridge.env.example`](./bridge.env.example) را در `../bridge.env` کپی کرده (`chmod 600`) و مقدارهای `TELEGRAM_BOT_TOKEN` و `ALLOWED_TELEGRAM_USER_ID` (و در صورت نیاز `ALLOWED_CHAT_ID`) را تنظیم کنید.
-4. **آزمایش و فعال‌سازی هوک:** در تلگرام `/bridge ping` را بفرستید و `bun run poll` را اجرا کنید؛ سپس `scripts/telegram-fallback.sh` را به `~/hooks/scripts/telegram-fallback.sh` کپی کنید (`chmod +x`) تا نظارت بر دیمون و بیدار کردن workerهای Muse به‌صورت خودکار انجام شود.
+دستیار Muse پل را مستقیماً داخل ماشین مجازی Ubuntu 24.04 خود با نصب‌کننده تکرارپذیر [`scripts/setup.sh`](./scripts/setup.sh) نصب و ارتقا می‌دهد — بدون نیاز به ترمینال محلی و بدون `curl | bash` (هر روش پیش از اجرا یک نسخه قفل‌شده را راستی‌آزمایی می‌کند).
+
+1. **آماده‌سازی محلی `bridge.env`:** فایل [`bridge.env.example`](./bridge.env.example) را در `bridge.env` کپی کنید و مقادیر `TELEGRAM_BOT_TOKEN` (بدون وب‌هوک فعال روی `@BotFather`) و `ALLOWED_TELEGRAM_USER_ID` (و در صورت نیاز `ALLOWED_CHAT_ID`) را وارد نمایید. **هرگز توکن خود را به‌صورت متن در چت وارد نکنید** — فایل `bridge.env` را فقط به‌عنوان فایل پیوست ارسال کنید.
+2. **ارسال پرامپت نصب به Muse:** بخش **پرامپت نصب تازه** در زیر را باز کنید، روش دریافت را انتخاب کنید (**روش A**: تاربال تاییدشده GitHub Release — پیشنهادی؛ **روش C**: پیوست آفلاین `.tar.gz` همراه با فایل `.sha256` یا هش آن برای صفر دسترسی خروجی به گیت‌هاب؛ **روش B**: کلون کم‌عمق تگ با `git clone`)، مقدار `<VERSION>` (برای نمونه `v0.7.1`) را جایگزین کنید، فایل `bridge.env` را پیوست کرده و برای Muse بفرستید.
+3. **تایید و آزمایش:** کارت‌های یک‌باره دسترسی شبکه (`github.com`، `release-assets.githubusercontent.com` و `api.telegram.org` — یا تنها `api.telegram.org` در روش C) را تایید کنید، منتظر بمانید تا Muse هوک `5` ثانیه‌ای `telegram-fallback` را با [`prompts/worker-prompt.md`](./prompts/worker-prompt.md) ثبت کند و در تلگرام دستور `/bridge ping` را بفرستید (برای فارسی‌سازی پیام‌های ربات از `/bridge lang fa` استفاده کنید).
+
+<details>
+<summary><strong>پرامپت نصب تازه برای Muse (برای باز کردن و کپی کلیک کنید)</strong></summary>
+
+<div dir="ltr">
+
+```text
+Install Muse Telegram Bridge version <VERSION> (e.g. v0.7.1) from AZiPA/muse-telegram-bridge using Method [A | C | B].
+
+Rules:
+- Never use system temp directories; stage exclusively under ~/workspace/telegram-bridge/.staging/ and delete it when finished.
+- Never print, log, or read secret values inside bridge.env.
+
+Steps:
+1. Credentials (if I attached bridge.env in this message): install it unread BEFORE running setup.sh so setup.sh validates it in one pass:
+   mkdir -p ~/workspace/telegram-bridge
+   install -m 600 <attached_bridge_env_path> ~/workspace/telegram-bridge/bridge.env
+   (Do NOT open, cat, or print its contents — only key names will be checked.)
+2. Obtain and stage <VERSION> into ~/workspace/telegram-bridge/.staging/:
+   - Method A: download muse-telegram-bridge-<VERSION>.tar.gz and .sha256 from https://github.com/AZiPA/muse-telegram-bridge/releases/download/<VERSION>/, verify with `sha256sum -c`, and extract into .staging/extract.
+   - Method C: copy my attached .tar.gz into .staging/ and verify completely offline using either my attached .sha256 file (`sha256sum -c`) or the expected SHA-256 hash I pasted below, then extract into .staging/extract.
+   - Method B: run `git clone --depth 1 --branch <VERSION> https://github.com/AZiPA/muse-telegram-bridge.git ~/workspace/telegram-bridge/.staging/repo`.
+3. Run the installer and stop immediately if verification fails:
+   bash <staged_dir>/scripts/setup.sh --install-to ~/workspace/telegram-bridge/ts
+   Remove ~/workspace/telegram-bridge/.staging/ once setup succeeds.
+4. Check the setup.sh KEY=value summary:
+   - If BRIDGE_ENV_PRESENT=false or BRIDGE_ENV_VALID=false (for example, if I have not attached bridge.env yet), pause before enabling the hook and ask me to attach bridge.env as a file (never pasted in chat), then install it unread with `install -m 600` and re-run `cd ~/workspace/telegram-bridge/ts && ./scripts/setup.sh`.
+5. Once BRIDGE_ENV_PRESENT=true and BRIDGE_ENV_VALID=true:
+   - Read ~/workspace/telegram-bridge/ts/prompts/worker-prompt.md verbatim.
+   - Register a 5-second hook via hooks.add named `telegram-fallback` pointing to ~/hooks/scripts/telegram-fallback.sh in a dedicated side chat, using the contents of prompts/worker-prompt.md as the worker prompt.
+   - Run hooks dry_run, verify clean output, then enable the hook.
+   - Only after hooks.add succeeds, record the synced prompt hash:
+     cd ~/workspace/telegram-bridge/ts && ./scripts/setup.sh --mark-prompt-synced
+6. Report SETUP_STATUS, HOOK_SCRIPT_UPDATED, BRIDGE_ENV_PRESENT, BRIDGE_ENV_VALID, WORKER_PROMPT_SHA256, and confirm readiness for a `/bridge ping` smoke test on Telegram.
+```
 
 </div>
 
-```bash
-sha256sum -c muse-telegram-bridge-v0.7.0.tar.gz.sha256
-mkdir -p ~/workspace/telegram-bridge/ts && tar -xzf muse-telegram-bridge-v0.7.0.tar.gz -C ~/workspace/telegram-bridge/ts
-cd ~/workspace/telegram-bridge/ts && bun install --frozen-lockfile && chmod +x scripts/*.sh
-bun run typecheck && bun test
-cp bridge.env.example ../bridge.env && chmod 600 ../bridge.env
-# Edit ../bridge.env with TELEGRAM_BOT_TOKEN & ALLOWED_TELEGRAM_USER_ID, then send /bridge ping
-bun run poll && cp scripts/telegram-fallback.sh ~/hooks/scripts/telegram-fallback.sh && chmod +x ~/hooks/scripts/telegram-fallback.sh
+</details>
+
+<details>
+<summary><strong>پرامپت ارتقا برای Muse (برای باز کردن و کپی کلیک کنید)</strong></summary>
+
+<div dir="ltr">
+
+```text
+Upgrade my existing Muse Telegram Bridge installation to version <VERSION> (e.g. v0.7.1) from AZiPA/muse-telegram-bridge using Method [A | C | B].
+
+Rules:
+- Strictly preserve ~/workspace/telegram-bridge/bridge.env, ~/workspace/telegram-bridge/state/, and ~/workspace/telegram-bridge/TOOLS.local.md.
+- Never use system temp directories; stage exclusively under ~/workspace/telegram-bridge/.staging/ and delete it when finished.
+- Never print, log, or read secret values inside bridge.env.
+
+Steps:
+1. Temporarily disable the 5-second `telegram-fallback` hook so it does not restart the old daemon mid-upgrade.
+2. Stage <VERSION> into ~/workspace/telegram-bridge/.staging/:
+   - Method A: download muse-telegram-bridge-<VERSION>.tar.gz and .sha256 from https://github.com/AZiPA/muse-telegram-bridge/releases/download/<VERSION>/, verify with `sha256sum -c`, and extract into .staging/extract.
+   - Method C: copy my attached .tar.gz into .staging/ and verify completely offline using either my attached .sha256 file or the expected SHA-256 hash I pasted below, then extract into .staging/extract.
+   - Method B: shallow clone `git clone --depth 1 --branch <VERSION> https://github.com/AZiPA/muse-telegram-bridge.git ~/workspace/telegram-bridge/.staging/repo`.
+3. Run the upgrader (stops the old daemon best-effort, syncs allowlisted files, runs typecheck + tests, and backs up the hook script before replacing if changed):
+   bash <staged_dir>/scripts/setup.sh --install-to ~/workspace/telegram-bridge/ts
+   If it fails, report the error without re-enabling broken changes. If it succeeds, remove ~/workspace/telegram-bridge/.staging/.
+4. Inspect WORKER_PROMPT_CHANGED in the setup.sh output:
+   - If WORKER_PROMPT_CHANGED=true: read ~/workspace/telegram-bridge/ts/prompts/worker-prompt.md, call hooks.update to update the `telegram-fallback` worker prompt, and ONLY after hooks.update succeeds run:
+     cd ~/workspace/telegram-bridge/ts && ./scripts/setup.sh --mark-prompt-synced
+   - If WORKER_PROMPT_CHANGED=false: skip hooks.update and --mark-prompt-synced.
+5. Re-enable the 5-second `telegram-fallback` hook, wait a few seconds, and verify health:
+   - Confirm the daemon process is running (`ps` showing src/cli/daemon.ts).
+   - Check the tail of ~/workspace/telegram-bridge/state/daemon.log for clean startup (no secrets).
+   - Confirm state/inbox/, state/claims/, and state/dead/ queues are empty (or report any pending items).
+6. Summarize the upgrade version, HOOK_SCRIPT_UPDATED, WORKER_PROMPT_CHANGED, TOOLS_LOCAL_PRESENT, and health check result.
 ```
 
-<div dir="rtl">
+</div>
 
-**نیاز به جزئیات کامل نصب دارید؟** برای استقرار با `rsync`، آزمون Acceptance Test #1 و اسکریپت‌های مدیریت دیمون (`start-daemon.sh` / `stop-daemon.sh`) به [راهنمای نصب و راه‌اندازی](https://azipa.github.io/fa/projects/muse-telegram-bridge/setup/) مراجعه کنید.
+</details>
+
+**به دستورهای دستی Bash یا ابزارهای سفارشی VM نیاز دارید؟** برای دستورهای روش‌های A/C/B، فلگ‌های `scripts/setup.sh`، سفارشی‌سازی محلی `TOOLS.local.md` و اسکریپت‌های مدیریت دیمون (`start-daemon.sh` / `stop-daemon.sh`) به [راهنمای نصب و راه‌اندازی](https://azipa.github.io/fa/projects/muse-telegram-bridge/setup/) مراجعه کنید (پرامپت‌های بالا برای دقت ابزارها به انگلیسی نگه داشته شده‌اند و فایل‌های `bridge.env`، `state/` و `TOOLS.local.md` در ارتقا حفظ می‌شوند).
 
 ## ویژگی‌های کلیدی
 
@@ -48,8 +111,8 @@ bun run poll && cp scripts/telegram-fallback.sh ~/hooks/scripts/telegram-fallbac
 | راهنما | پوشش محتوا |
 | --- | --- |
 | [معرفی و معماری — پل تلگرام Muse](https://azipa.github.io/fa/projects/muse-telegram-bridge/) | معماری polling ترکیبی، چرخه عمر صف فایلی اتمیک و مقایسه با کانال واتساپ |
-| [نصب و راه‌اندازی روی Ubuntu 24.04](https://azipa.github.io/fa/projects/muse-telegram-bridge/setup/) | بررسی بسته انتشار، استقرار با `rsync`، آزمون Acceptance Test #1 و اسکریپت‌های دیمون |
-| [پیام‌های غنی، رسانه و ابزارها](https://azipa.github.io/fa/projects/muse-telegram-bridge/messaging-media/) | نردبان سه‌مرحله‌ای `sendRichMessage`، پشتیبانی خودکار RTL، آلبوم‌ها، `--embed`/`--file` و `TOOLS.md` |
+| [نصب و راه‌اندازی روی Ubuntu 24.04](https://azipa.github.io/fa/projects/muse-telegram-bridge/setup/) | `scripts/setup.sh`، روش‌های A/C/B، پرامپت‌های Muse، `worker-prompt.md` و اسکریپت‌های دیمون |
+| [پیام‌های غنی، رسانه و ابزارها](https://azipa.github.io/fa/projects/muse-telegram-bridge/messaging-media/) | نردبان سه‌مرحله‌ای `sendRichMessage`، پشتیبانی خودکار RTL، آلبوم‌ها، `--embed`/`--file`، `TOOLS.md` و `TOOLS.local.md` |
 | [دستورها و تنظیمات اجرایی](https://azipa.github.io/fa/projects/muse-telegram-bridge/commands-config/) | هر `12` زیردستور `/bridge`، تمام `26` کلید پیکربندی زنده، محافظ قفل‌شدگی و فلگ‌های `reply.ts` |
 | [امنیت، نگهداری و عیب‌یابی](https://azipa.github.io/fa/projects/muse-telegram-bridge/security-operations/) | قوانین فهرست مجاز، حذف اسرار از لاگ‌ها، محافظت ضدنشت فایل، بازیابی صف و ثبت وقایع |
 

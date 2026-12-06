@@ -3,14 +3,20 @@ import fs from "node:fs";
 import path from "node:path";
 
 const SCRIPTS_DIR = import.meta.dir;
+const REPO_ROOT = path.resolve(SCRIPTS_DIR, "..");
 const SCRIPT_NAMES = [
   "start-daemon.sh",
   "stop-daemon.sh",
   "telegram-fallback.sh",
 ] as const;
+const ALL_SCRIPT_NAMES = [...SCRIPT_NAMES, "setup.sh"] as const;
 
 const PERSIAN_ARABIC_PATTERN = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const FORBIDDEN_SECRET_PATTERN = /bridge\.env|TELEGRAM_BOT_TOKEN/i;
+const FORBIDDEN_BOT_TOKEN_PATTERN = /[0-9]{8,12}:[A-Za-z0-9_-]{30,}/;
+const FORBIDDEN_BOT_URL_PATTERN = /https:\/\/api\.telegram\.org\/bot/i;
+const FORBIDDEN_ENV_VALUE_READ_PATTERN =
+  /\b(?:source|eval|cat|head|tail|sed|awk|tee|less|more)\b[^\n]*(?:bridge\.env|env_file)|(?:^|[;&|]\s*)\.\s+[^\n]*(?:bridge\.env|env_file)/im;
 const FORBIDDEN_TMP_PATTERN = /(^|[^A-Za-z0-9_])\/tmp(\/|$|[^A-Za-z0-9_])/;
 
 describe("hybrid bash scripts", () => {
@@ -136,12 +142,101 @@ describe("hybrid bash scripts", () => {
     expect(hookText).not.toContain("expires_at=$((10#$now + 300))");
   });
 
+  it("setup.sh exists with strict LF endings, bash shebang, non-leaking secret checks, zero /tmp, and required contract", () => {
+    const setupPath = path.join(SCRIPTS_DIR, "setup.sh");
+    expect(fs.existsSync(setupPath)).toBe(true);
+    const rawBytes = fs.readFileSync(setupPath);
+    expect(rawBytes.includes(0x0d)).toBe(false);
+
+    const text = rawBytes.toString("utf8");
+    expect(text.startsWith("#!/usr/bin/env bash\n")).toBe(true);
+    expect(text).toContain("set -euo pipefail");
+    expect(text.endsWith("\n")).toBe(true);
+    expect(FORBIDDEN_TMP_PATTERN.test(text)).toBe(false);
+    expect(PERSIAN_ARABIC_PATTERN.test(text)).toBe(false);
+    expect(FORBIDDEN_BOT_TOKEN_PATTERN.test(text)).toBe(false);
+    expect(FORBIDDEN_BOT_URL_PATTERN.test(text)).toBe(false);
+    expect(FORBIDDEN_ENV_VALUE_READ_PATTERN.test(text)).toBe(false);
+
+    // Non-leaking key-name-only env checks and chmod 600 hardening
+    expect(text).toContain('chmod 600 "${env_file}"');
+    expect(text).toContain("grep -qE");
+
+    // Required CLI flags
+    for (const flag of [
+      "--install-to",
+      "--hook-script-dest",
+      "--skip-tests",
+      "--mark-prompt-synced",
+      "--help",
+    ]) {
+      expect(text).toContain(flag);
+    }
+
+    // Required atomic prompt sync state directory creation and output keys
+    expect(text).toContain('mkdir -p "${state_dir}"');
+    expect(text).toContain("WORKER_PROMPT_SYNCED=true");
+
+    // Required machine-readable summary keys
+    for (const key of [
+      "SETUP_STATUS=ok",
+      "TARGET_DIR=",
+      "BRIDGE_ROOT=",
+      "HOOK_SCRIPT_DEST=",
+      "HOOK_SCRIPT_UPDATED=",
+      "BRIDGE_ENV_PRESENT=",
+      "BRIDGE_ENV_VALID=",
+      "TOOLS_LOCAL_PRESENT=",
+      "WORKER_PROMPT_PATH=",
+      "WORKER_PROMPT_SHA256=",
+      "WORKER_PROMPT_RECORDED_SHA256=",
+      "WORKER_PROMPT_CHANGED=",
+    ]) {
+      expect(text).toContain(key);
+    }
+
+    // Safe hook backup and per-file bash -n check
+    expect(text).toContain("cmp -s");
+    expect(text).toContain('install -m 755 "${hook_src}" "${HOOK_SCRIPT_DEST}"');
+    expect(text).toContain(".bak.");
+    expect(text).toContain('bash -n "${sh_file}"');
+  });
+
+  it("prompts/worker-prompt.md exists with strict LF endings, zero /tmp, zero secrets, and required sections", () => {
+    const promptPath = path.join(REPO_ROOT, "prompts", "worker-prompt.md");
+    expect(fs.existsSync(promptPath)).toBe(true);
+    const rawBytes = fs.readFileSync(promptPath);
+    expect(rawBytes.includes(0x0d)).toBe(false);
+
+    const text = rawBytes.toString("utf8");
+    expect(text.endsWith("\n")).toBe(true);
+    expect(FORBIDDEN_TMP_PATTERN.test(text)).toBe(false);
+    expect(PERSIAN_ARABIC_PATTERN.test(text)).toBe(false);
+    expect(FORBIDDEN_BOT_TOKEN_PATTERN.test(text)).toBe(false);
+    expect(FORBIDDEN_BOT_URL_PATTERN.test(text)).toBe(false);
+
+    for (const marker of [
+      "state/inbox/<update_id>.json",
+      "reply.ts",
+      "--react-only",
+      "--embed",
+      "--file",
+      "TOOLS.md",
+      "TOOLS.local.md",
+      "state/scratch/<update_id>/",
+      "timing.jsonl",
+      "bridge.env",
+    ]) {
+      expect(text).toContain(marker);
+    }
+  });
+
   it("passes bash -n syntax validation when bash is available in PATH", () => {
     const bashBinary = Bun.which("bash");
     if (bashBinary === null) {
       return;
     }
-    for (const name of SCRIPT_NAMES) {
+    for (const name of ALL_SCRIPT_NAMES) {
       const scriptPath = path.join(SCRIPTS_DIR, name);
       const result = Bun.spawnSync([bashBinary, "-n", scriptPath], {
         stdout: "pipe",
