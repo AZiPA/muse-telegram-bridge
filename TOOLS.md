@@ -83,7 +83,7 @@ EOF
 
 Supported inline references and rich blocks in `stdin` Markdown:
 - Media links: `![](tg://photo?id=<id> "Caption")`, `![](tg://video?id=<id> "Caption")`, `![](tg://audio?id=<id> "Caption")`, `![](tg://document?id=<id> "Caption")` (also `tg://animation?id=<id>` and `tg://voice?id=<id>` / `tg://voice_note?id=<id>`).
-- Layouts & maps: `<tg-collage> ... </tg-collage>`, `<tg-slideshow> ... </tg-slideshow>`, `<tg-map lat="35.6892" long="51.3890" zoom="12"/>`.
+- Layouts & maps: `<tg-collage> ... </tg-collage>`, `<tg-slideshow> ... </tg-slideshow>`, `<tg-map lat="51.4769" long="0.0005" zoom="12"/>`.
 
 Limits & automatic behavior:
 - Up to **50** `--embed` attachments per reply; each ID must be unique and match `[A-Za-z0-9_-]{1,64}`; non-empty Markdown on `stdin` is required.
