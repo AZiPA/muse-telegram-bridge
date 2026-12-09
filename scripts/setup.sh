@@ -275,15 +275,97 @@ ALLOWLIST_FILES=(
   .gitignore
 )
 
+BACKUP_DIR=""
+ROLLBACK_ACTIVE="false"
+BACKED_UP_DIRS=()
+BACKED_UP_FILES=()
+COPIED_DIRS=()
+COPIED_FILES=()
+
+restore_on_failure() {
+  local exit_code="$?"
+  trap - EXIT
+  if [[ "${ROLLBACK_ACTIVE}" != "true" || -z "${BACKUP_DIR}" || ! -d "${BACKUP_DIR}" ]]; then
+    exit "${exit_code}"
+  fi
+  ROLLBACK_ACTIVE="false"
+  log_err "Sync or verification failed (exit ${exit_code}); rolling back ${TARGET_DIR} from ${BACKUP_DIR}..."
+  set +e
+  local rollback_ok="true"
+  local item
+  if (( ${#COPIED_DIRS[@]} > 0 )); then
+    for item in "${COPIED_DIRS[@]}"; do
+      if [[ -e "${TARGET_DIR}/${item}" || -L "${TARGET_DIR}/${item}" ]]; then
+        rm -rf "${TARGET_DIR}/${item}" || rollback_ok="false"
+      fi
+    done
+  fi
+  if (( ${#COPIED_FILES[@]} > 0 )); then
+    for item in "${COPIED_FILES[@]}"; do
+      if [[ -e "${TARGET_DIR}/${item}" || -L "${TARGET_DIR}/${item}" ]]; then
+        rm -f "${TARGET_DIR}/${item}" || rollback_ok="false"
+      fi
+    done
+  fi
+  if (( ${#BACKED_UP_DIRS[@]} > 0 )); then
+    for item in "${BACKED_UP_DIRS[@]}"; do
+      if [[ -e "${BACKUP_DIR}/${item}" || -L "${BACKUP_DIR}/${item}" ]]; then
+        rm -rf "${TARGET_DIR}/${item}" || rollback_ok="false"
+        mv "${BACKUP_DIR}/${item}" "${TARGET_DIR}/${item}" || rollback_ok="false"
+      fi
+    done
+  fi
+  if (( ${#BACKED_UP_FILES[@]} > 0 )); then
+    for item in "${BACKED_UP_FILES[@]}"; do
+      if [[ -e "${BACKUP_DIR}/${item}" || -L "${BACKUP_DIR}/${item}" ]]; then
+        rm -f "${TARGET_DIR}/${item}" || rollback_ok="false"
+        mv "${BACKUP_DIR}/${item}" "${TARGET_DIR}/${item}" || rollback_ok="false"
+      fi
+    done
+  fi
+  if [[ "${rollback_ok}" == "true" ]]; then
+    rm -rf "${BACKUP_DIR}" || true
+    log_err "Rollback complete: restored previous ${TARGET_DIR} state."
+  else
+    log_err "Rollback encountered errors; inspect backup directory ${BACKUP_DIR} manually."
+  fi
+  if (( exit_code == 0 )); then
+    exit_code=1
+  fi
+  exit "${exit_code}"
+}
+
 if [[ "${TARGET_DIR}" != "${SOURCE_DIR}" ]]; then
   log_info "Syncing allowlisted files from ${SOURCE_DIR} to ${TARGET_DIR}..."
-  rm -rf "${TARGET_DIR}/src" "${TARGET_DIR}/scripts" "${TARGET_DIR}/prompts"
+  BACKUP_DIR="${BRIDGE_ROOT}/.upgrade-backup.$$"
+  if [[ -e "${BACKUP_DIR}" || -L "${BACKUP_DIR}" ]]; then
+    BACKUP_DIR="${BACKUP_DIR}.${RANDOM}"
+  fi
+  mkdir "${BACKUP_DIR}"
+  ROLLBACK_ACTIVE="true"
+  trap 'restore_on_failure' EXIT
+
   for dir_name in "${ALLOWLIST_DIRS[@]}"; do
-    cp -RPp "${SOURCE_DIR}/${dir_name}" "${TARGET_DIR}/${dir_name}"
+    if [[ -e "${TARGET_DIR}/${dir_name}" || -L "${TARGET_DIR}/${dir_name}" ]]; then
+      mv "${TARGET_DIR}/${dir_name}" "${BACKUP_DIR}/${dir_name}"
+      BACKED_UP_DIRS+=("${dir_name}")
+    fi
+  done
+  for file_name in "${ALLOWLIST_FILES[@]}"; do
+    if [[ -e "${TARGET_DIR}/${file_name}" || -L "${TARGET_DIR}/${file_name}" ]]; then
+      mv "${TARGET_DIR}/${file_name}" "${BACKUP_DIR}/${file_name}"
+      BACKED_UP_FILES+=("${file_name}")
+    fi
+  done
+
+  for dir_name in "${ALLOWLIST_DIRS[@]}"; do
+    COPIED_DIRS+=("${dir_name}")
+    cp -R -P "${SOURCE_DIR}/${dir_name}" "${TARGET_DIR}/${dir_name}"
   done
   for file_name in "${ALLOWLIST_FILES[@]}"; do
     if [[ -f "${SOURCE_DIR}/${file_name}" ]]; then
-      cp -Pp "${SOURCE_DIR}/${file_name}" "${TARGET_DIR}/${file_name}"
+      COPIED_FILES+=("${file_name}")
+      cp -P "${SOURCE_DIR}/${file_name}" "${TARGET_DIR}/${file_name}"
     fi
   done
 else
@@ -314,6 +396,15 @@ else
   log_info "Skipping test suite (--skip-tests)."
 fi
 
+if [[ "${ROLLBACK_ACTIVE}" == "true" ]]; then
+  ROLLBACK_ACTIVE="false"
+  trap - EXIT
+  if [[ -n "${BACKUP_DIR}" && -d "${BACKUP_DIR}" ]]; then
+    rm -rf "${BACKUP_DIR}"
+  fi
+  BACKUP_DIR=""
+fi
+
 # 7. Safe hook script sync.
 hook_src="${TARGET_DIR}/scripts/telegram-fallback.sh"
 mkdir -p "$(dirname "${HOOK_SCRIPT_DEST}")"
@@ -331,7 +422,7 @@ else
     backup_path="${backup_path}.$$"
   fi
   if [[ -e "${HOOK_SCRIPT_DEST}" ]]; then
-    cp -Pp "${HOOK_SCRIPT_DEST}" "${backup_path}"
+    cp -P "${HOOK_SCRIPT_DEST}" "${backup_path}"
     log_info "Backed up existing hook script to ${backup_path}"
   else
     rm -f "${HOOK_SCRIPT_DEST}"

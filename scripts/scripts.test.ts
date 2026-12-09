@@ -200,6 +200,14 @@ describe("hybrid bash scripts", () => {
     expect(text).toContain('install -m 755 "${hook_src}" "${HOOK_SCRIPT_DEST}"');
     expect(text).toContain(".bak.");
     expect(text).toContain('bash -n "${sh_file}"');
+
+    // Prevent setgid shared-mount ownership errors and enforce rollback backup safety
+    expect(text).not.toContain("cp -RPp");
+    expect(text).not.toContain("cp -Pp");
+    expect(text).not.toContain("cp -p");
+    expect(text).not.toContain("--preserve=ownership");
+    expect(text).toContain("cp -R -P");
+    expect(text).toContain(".upgrade-backup.");
   });
 
   it("prompts/worker-prompt.md exists with strict LF endings, zero /tmp, zero secrets, and required sections", () => {
@@ -228,6 +236,31 @@ describe("hybrid bash scripts", () => {
       "bridge.env",
     ]) {
       expect(text).toContain(marker);
+    }
+
+    for (const canonicalMarker of [
+      "reply_to",
+      "telegram_only",
+      "telegram+main",
+      "TG #",
+      "MEMORY:",
+      "<telegram_side_chat_id>",
+      "<main_chat_id>",
+      "Do NOT try to restart the daemon yourself",
+      "![](tg://photo?id=<id>",
+      "TOOLS.local.md",
+      "state/scratch/",
+      "BRIDGE_REPLY_EOF",
+    ]) {
+      expect(text).toContain(canonicalMarker);
+    }
+
+    for (const forbiddenLegacy of [
+      "Image not found",
+      "separate test bot",
+      "CONTRACT.md",
+    ]) {
+      expect(text).not.toContain(forbiddenLegacy);
     }
   });
 

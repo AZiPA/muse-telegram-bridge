@@ -15,14 +15,14 @@ A self-hosted Telegram Messaging Channel bridge for **Muse**, built with **TypeS
 Muse installs and upgrades the bridge directly inside its Ubuntu 24.04 VM via the idempotent [`scripts/setup.sh`](./scripts/setup.sh) installer — no local terminal required and no `curl | bash` (every method verifies a pinned release before execution).
 
 1. **Prepare `bridge.env` locally:** Copy [`bridge.env.example`](./bridge.env.example) to `bridge.env`, fill in `TELEGRAM_BOT_TOKEN` (ensure no active webhook on `@BotFather`) and `ALLOWED_TELEGRAM_USER_ID` (optional `ALLOWED_CHAT_ID`). **Never paste your token in chat text** — upload `bridge.env` only as a file attachment.
-2. **Send the install prompt to Muse:** Expand the **Fresh Install Prompt** below, pick your delivery method (**Method A**: verified GitHub Release tarball — recommended; **Method C**: attach `.tar.gz` offline with its `.sha256` file or pasted hash for zero GitHub egress; **Method B**: shallow tag `git clone`), replace `<VERSION>` (e.g., `v0.7.1`), attach `bridge.env`, and send it to Muse.
+2. **Send the install prompt to Muse:** Expand the **Fresh Install Prompt** below, pick your delivery method (**Method A**: verified GitHub Release tarball — recommended; **Method C**: attach `.tar.gz` offline with its `.sha256` file or pasted hash for zero GitHub egress; **Method B**: shallow tag `git clone`), replace `<VERSION>` (e.g., `v0.7.2`), attach `bridge.env`, and send it to Muse.
 3. **Approve & verify:** Approve the one-time host network cards (`github.com`, `release-assets.githubusercontent.com`, `api.telegram.org` — or only `api.telegram.org` with Method C), wait for Muse to register the 5-second `telegram-fallback` hook with [`prompts/worker-prompt.md`](./prompts/worker-prompt.md), and send `/bridge ping` on Telegram.
 
 <details>
 <summary><strong>Fresh Install Prompt for Muse (click to expand & copy)</strong></summary>
 
 ```text
-Install Muse Telegram Bridge version <VERSION> (e.g. v0.7.1) from AZiPA/muse-telegram-bridge using Method [A | C | B].
+Install Muse Telegram Bridge version <VERSION> (e.g. v0.7.2) from AZiPA/muse-telegram-bridge using Method [A | C | B].
 
 Rules:
 - Never use system temp directories; stage exclusively under ~/workspace/telegram-bridge/.staging/ and delete it when finished.
@@ -34,8 +34,8 @@ Steps:
    install -m 600 <attached_bridge_env_path> ~/workspace/telegram-bridge/bridge.env
    (Do NOT open, cat, or print its contents — only key names will be checked.)
 2. Obtain and stage <VERSION> into ~/workspace/telegram-bridge/.staging/:
-   - Method A: download muse-telegram-bridge-<VERSION>.tar.gz and .sha256 from https://github.com/AZiPA/muse-telegram-bridge/releases/download/<VERSION>/, verify with `sha256sum -c`, and extract into .staging/extract.
-   - Method C: copy my attached .tar.gz into .staging/ and verify completely offline using either my attached .sha256 file (`sha256sum -c`) or the expected SHA-256 hash I pasted below, then extract into .staging/extract.
+   - Method A: download muse-telegram-bridge-<VERSION>.tar.gz and .sha256 from https://github.com/AZiPA/muse-telegram-bridge/releases/download/<VERSION>/, verify with `sha256sum -c`, and extract via `mkdir -p .staging/extract && tar --no-same-owner -xzf muse-telegram-bridge-<VERSION>.tar.gz -C .staging/extract` (`--no-same-owner` prevents ownership warnings on Muse's shared setgid workspace mount).
+   - Method C: copy my attached muse-telegram-bridge-<VERSION>.tar.gz into .staging/ and verify completely offline using either my attached .sha256 file (`sha256sum -c`) or the expected SHA-256 hash I pasted below, then extract via `mkdir -p .staging/extract && tar --no-same-owner -xzf muse-telegram-bridge-<VERSION>.tar.gz -C .staging/extract` (`--no-same-owner` prevents ownership warnings on Muse's shared setgid workspace mount).
    - Method B: run `git clone --depth 1 --branch <VERSION> https://github.com/AZiPA/muse-telegram-bridge.git ~/workspace/telegram-bridge/.staging/repo`.
 3. Run the installer and stop immediately if verification fails:
    bash <staged_dir>/scripts/setup.sh --install-to ~/workspace/telegram-bridge/ts
@@ -43,8 +43,8 @@ Steps:
 4. Check the setup.sh KEY=value summary:
    - If BRIDGE_ENV_PRESENT=false or BRIDGE_ENV_VALID=false (for example, if I have not attached bridge.env yet), pause before enabling the hook and ask me to attach bridge.env as a file (never pasted in chat), then install it unread with `install -m 600` and re-run `cd ~/workspace/telegram-bridge/ts && ./scripts/setup.sh`.
 5. Once BRIDGE_ENV_PRESENT=true and BRIDGE_ENV_VALID=true:
-   - Read ~/workspace/telegram-bridge/ts/prompts/worker-prompt.md verbatim.
-   - Register a 5-second hook via hooks.add named `telegram-fallback` pointing to ~/hooks/scripts/telegram-fallback.sh in a dedicated side chat, using the contents of prompts/worker-prompt.md as the worker prompt.
+   - Read ~/workspace/telegram-bridge/ts/prompts/worker-prompt.md verbatim, and substitute `<telegram_side_chat_id>` (the dedicated Telegram side chat ID) and `<main_chat_id>` (the main Muse chat ID) with this workspace's real IDs when calling hooks.add.
+   - Register a 5-second hook via hooks.add named `telegram-fallback` pointing to ~/hooks/scripts/telegram-fallback.sh in that dedicated side chat, using the substituted contents of prompts/worker-prompt.md as the worker prompt.
    - Run hooks dry_run, verify clean output, then enable the hook.
    - Only after hooks.add succeeds, record the synced prompt hash:
      cd ~/workspace/telegram-bridge/ts && ./scripts/setup.sh --mark-prompt-synced
@@ -57,7 +57,7 @@ Steps:
 <summary><strong>Upgrade Prompt for Muse (click to expand & copy)</strong></summary>
 
 ```text
-Upgrade my existing Muse Telegram Bridge installation to version <VERSION> (e.g. v0.7.1) from AZiPA/muse-telegram-bridge using Method [A | C | B].
+Upgrade my existing Muse Telegram Bridge installation to version <VERSION> (e.g. v0.7.2) from AZiPA/muse-telegram-bridge using Method [A | C | B].
 
 Rules:
 - Strictly preserve ~/workspace/telegram-bridge/bridge.env, ~/workspace/telegram-bridge/state/, and ~/workspace/telegram-bridge/TOOLS.local.md.
@@ -67,14 +67,14 @@ Rules:
 Steps:
 1. Temporarily disable the 5-second `telegram-fallback` hook so it does not restart the old daemon mid-upgrade.
 2. Stage <VERSION> into ~/workspace/telegram-bridge/.staging/:
-   - Method A: download muse-telegram-bridge-<VERSION>.tar.gz and .sha256 from https://github.com/AZiPA/muse-telegram-bridge/releases/download/<VERSION>/, verify with `sha256sum -c`, and extract into .staging/extract.
-   - Method C: copy my attached .tar.gz into .staging/ and verify completely offline using either my attached .sha256 file or the expected SHA-256 hash I pasted below, then extract into .staging/extract.
+   - Method A: download muse-telegram-bridge-<VERSION>.tar.gz and .sha256 from https://github.com/AZiPA/muse-telegram-bridge/releases/download/<VERSION>/, verify with `sha256sum -c`, and extract via `mkdir -p .staging/extract && tar --no-same-owner -xzf muse-telegram-bridge-<VERSION>.tar.gz -C .staging/extract` (`--no-same-owner` prevents ownership warnings on Muse's shared setgid workspace mount).
+   - Method C: copy my attached muse-telegram-bridge-<VERSION>.tar.gz into .staging/ and verify completely offline using either my attached .sha256 file (`sha256sum -c`) or the expected SHA-256 hash I pasted below, then extract via `mkdir -p .staging/extract && tar --no-same-owner -xzf muse-telegram-bridge-<VERSION>.tar.gz -C .staging/extract` (`--no-same-owner` prevents ownership warnings on Muse's shared setgid workspace mount).
    - Method B: shallow clone `git clone --depth 1 --branch <VERSION> https://github.com/AZiPA/muse-telegram-bridge.git ~/workspace/telegram-bridge/.staging/repo`.
-3. Run the upgrader (stops the old daemon best-effort, syncs allowlisted files, runs typecheck + tests, and backs up the hook script before replacing if changed):
+3. Run the upgrader (stops the old daemon best-effort, syncs allowlisted files with automatic rollback on failure, runs typecheck + tests, and backs up the hook script before replacing if changed):
    bash <staged_dir>/scripts/setup.sh --install-to ~/workspace/telegram-bridge/ts
    If it fails, report the error without re-enabling broken changes. If it succeeds, remove ~/workspace/telegram-bridge/.staging/.
 4. Inspect WORKER_PROMPT_CHANGED in the setup.sh output:
-   - If WORKER_PROMPT_CHANGED=true: read ~/workspace/telegram-bridge/ts/prompts/worker-prompt.md, call hooks.update to update the `telegram-fallback` worker prompt, and ONLY after hooks.update succeeds run:
+   - If WORKER_PROMPT_CHANGED=true: read ~/workspace/telegram-bridge/ts/prompts/worker-prompt.md, substitute `<telegram_side_chat_id>` and `<main_chat_id>` using the existing installation's chat IDs (preserving them from the currently registered `telegram-fallback` hook), call hooks.update to update the `telegram-fallback` worker prompt, and ONLY after hooks.update succeeds run:
      cd ~/workspace/telegram-bridge/ts && ./scripts/setup.sh --mark-prompt-synced
    - If WORKER_PROMPT_CHANGED=false: skip hooks.update and --mark-prompt-synced.
 5. Re-enable the 5-second `telegram-fallback` hook, wait a few seconds, and verify health:
