@@ -168,7 +168,7 @@ jobs:
           ARCHIVE="muse-telegram-bridge-${VERSION}.tar.gz"
           CHECKSUM="${ARCHIVE}.sha256"
 
-          tar -czf "${ARCHIVE}" \
+          tar --owner=0 --group=0 --numeric-owner -czf "${ARCHIVE}" \
             src \
             scripts \
             prompts \
